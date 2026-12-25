@@ -12,6 +12,8 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v5
+      - name: V2NET branding
+        run: python3 tools/v2net/brand.py
       - name: Use latest geo files
         run: |
           T=$(curl -s -o /dev/null -w '%{redirect_url}' https://github.com/FDeghy/Iran-v2ray-rules/releases/latest)
