@@ -13,6 +13,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v5
       - run: ./tools/get-cores.sh android
+      - run: rm -f app/src/main/jniLibs/arm64-v8a/lib{tor,obfs4proxy,snowflake,conjure,openconnect,snispoof}.so
       - name: Build
         env:
           KS: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
