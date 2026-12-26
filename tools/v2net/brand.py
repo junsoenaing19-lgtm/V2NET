@@ -180,4 +180,13 @@ edit(f"{K}/ui/noir/NoirSettingsRoot.kt", "Modifier.size(52.dp).clip(NoirShapes.s
 for name in ("ui/settings/SettingsScreen.kt", "ui/settings/AboutSheet.kt"):
     for old in ("0xFFDDFB86", "0xFFC7F24E", "0xFFB6E23B"):
         sub(f"{K}/{name}", old, "0xFF0B140B")
+# One sans-serif font everywhere (numbers keep the mono font)
+T = ROOT / K / "ui/theme/Type.kt"
+src, n = re.subn(r"fun (?!geistMono)(\w+Family)\(\) = FontFamily\(\s*Font\(.*?\n\)",
+    r"fun \1(): FontFamily = FontFamily.SansSerif", T.read_text(encoding="utf-8"), flags=re.S)
+if n < 8:
+    print(f"::warning::Type.kt: only {n} fonts replaced")
+T.write_text(src, encoding="utf-8")
+# Hide the font picker
+edit(f"{K}/ui/settings/SettingsScreen.kt", "if (!noirDesign) FontPicker(", "if (false) FontPicker(")
 print("V2NET branding applied")
