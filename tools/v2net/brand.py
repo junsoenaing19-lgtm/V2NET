@@ -201,4 +201,38 @@ for base in (ROOT / "app/src/main/res", ROOT / "shared/src/commonMain/composeRes
     for lang in ("fa", "zh", "ru", "es"):
         for d in base.glob(f"values-{lang}*"):
             shutil.rmtree(d)
+# Home title
+TITLE = '"V2NET - Fast Secure"'
+BOLD = "fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif"
+SIZE = "androidx.compose.ui.unit.TextUnit(20f, androidx.compose.ui.unit.TextUnitType.Sp)"
+
+def title(path, pattern, repl):
+    p = ROOT / K / path
+    s, n = re.subn(pattern, repl, p.read_text(encoding="utf-8"))
+    if n != 1:
+        print(f"::warning::{path}: title matched {n} times")
+    p.write_text(s, encoding="utf-8")
+
+APP = r"stringResource\(Res\.string\.app_name\)"
+title("ui/noir/NoirHome.kt", APP + r",(\s*)style = NoirType\.title\(20\.sp\),",
+    TITLE + r",\1style = NoirType.title(18.sp).copy(" + BOLD + "),")
+title("ui/bento/BentoHome.kt", r"title = " + APP, "title = " + TITLE)
+title("ui/bento/BentoKit.kt", r"(Text\(\s*title,\s*)style = BentoType\.display\(\),",
+    r'\1style = if (title.startsWith("V2NET")) BentoType.display().copy(fontSize = ' + SIZE + ", " + BOLD + ") else BentoType.display(),")
+title("ui/home/HomeChrome.kt", r"text = " + APP + r",(\s*)style = MaterialTheme\.typography\.titleMediumEmphasized,",
+    "text = " + TITLE + r",\1style = MaterialTheme.typography.titleMediumEmphasized.copy(" + BOLD + "),")
+title("ui/home/HomeScreen.kt", r"text = " + APP + r",(\s*)style = MaterialTheme\.typography\.titleMedium,",
+    "text = " + TITLE + r",\1style = MaterialTheme.typography.titleMedium,")
+
+# Community: two Telegram links
+A = f"{K}/ui/settings/AboutSheet.kt"
+edit(A, 'TELEGRAM_URL = "https://t.me/CluvexStudio"', 'TELEGRAM_URL = "https://t.me/fast_mrvpn"')
+edit(A, '"t.me/CluvexStudio",', '"t.me/fast_mrvpn",')
+edit(A, 'GITHUB_URL = "https://github.com/CluvexStudio"', 'GITHUB_URL = "https://t.me/GYP5009"')
+p = ROOT / A
+src, n = re.subn(r'title = stringResource\(Res\.string\.about_github\),(\s*)subtitle = "github\.com/CluvexStudio",(\s*)art = SettingsArts\.GitHub,',
+    r'title = "Telegram contact",\1subtitle = "t.me/GYP5009",\2art = SettingsArts.Telegram,', p.read_text(encoding="utf-8"))
+if n != 1:
+    print("::warning::AboutSheet.kt: second link not replaced")
+p.write_text(src, encoding="utf-8")
 print("V2NET branding applied")
