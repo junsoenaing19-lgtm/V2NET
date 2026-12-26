@@ -67,4 +67,75 @@ BOX = "M112,0 H400 A112,112 0 0 1 512,112 V400 A112,112 0 0 1 400,512 H112 A112,
 draw = ROOT / "shared/src/commonMain/composeResources/drawable"
 (draw / "ic_zed_mark.xml").write_text(vector(512, [(GREEN, BOX), ("#FF000000", V)]))
 (draw / "ic_zed_glyph.xml").write_text(vector(24, [("#FFFFFFFF", V)]))
+# Home screen: V2NET logo in place of the large Z
+K = "shared/src/commonMain/kotlin/dev/cluvex/zedsecure"
+shutil.copy(ROOT / "tools/v2net/logo/v2net_logo.png", draw / "v2net_logo.png")
+
+def add_imports(path, names):
+    p = ROOT / path
+    s = p.read_text(encoding="utf-8")
+    lines = "".join(f"import {n}\n" for n in names if f"import {n}\n" not in s)
+    p.write_text(s.replace("\nimport ", "\n" + lines + "import ", 1), encoding="utf-8")
+
+Z = f"{K}/ui/glass/GlassZ.kt"
+edit(Z, "fun GlassZControl(", "fun GlassZControlOriginal(")
+add_imports(Z, ["androidx.compose.foundation.Image", "androidx.compose.foundation.clickable",
+    "androidx.compose.foundation.layout.size", "org.jetbrains.compose.resources.painterResource",
+    "dev.cluvex.zedsecure.shared.resources.Res", "dev.cluvex.zedsecure.shared.resources.v2net_logo"])
+with (ROOT / Z).open("a", encoding="utf-8") as f:
+    f.write("""
+@Composable
+fun GlassZControl(
+    phase: GlassZPhase,
+    onClick: () -> Unit,
+    label: String,
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+    width: Dp = 176.dp,
+) {
+    Image(
+        painterResource(Res.drawable.v2net_logo),
+        contentDescription = label,
+        alpha = when (phase) {
+            GlassZPhase.Off -> 0.4f
+            GlassZPhase.Busy -> 0.7f
+            GlassZPhase.On -> 1f
+        },
+        modifier = modifier.size(width * 1.15f, width).clickable(role = Role.Button, onClick = onClick),
+    )
+}
+""")
+
+# Show IP addresses masked, e.g. 167.*.*.168
+with (ROOT / f"{K}/ui/format/Format.kt").open("a", encoding="utf-8") as f:
+    f.write("""
+fun maskIp(ip: String?): String? = ip?.let {
+    val sep = if (':' in it) ":" else "."
+    val parts = it.split(sep).filter { p -> p.isNotEmpty() }
+    if (parts.size < 3) it else "${parts.first()}$sep*$sep*$sep${parts.last()}"
+}
+""")
+
+MASKS = {
+    "ui/glass/GlassHome.kt": [("val ip = info.ipv4 ?: info.ipv6", "val ip = maskIp(info.ipv4 ?: info.ipv6)")],
+    "ui/bento/BentoHome.kt": [("info.ipv4 ?: info.ipv6 else null", "maskIp(info.ipv4 ?: info.ipv6) else null")],
+    "ui/noir/NoirHome.kt": [("info.ipv4 ?: info.ipv6 else null", "maskIp(info.ipv4 ?: info.ipv6) else null"),
+        ("info.ipv4 ?: if (info.loading)", "maskIp(info.ipv4) ?: if (info.loading)"),
+        ("NoirHomeFact(ipv6Label, it,", "NoirHomeFact(ipv6Label, maskIp(it)!!,")],
+    "ui/home/PixelHome.kt": [("Text(ltrIsolate(it), maxLines = 1)", "Text(ltrIsolate(maskIp(it)!!), maxLines = 1)")],
+    "ui/home/PixelDetails.kt": [("val shown = info.ipv4 ?: info.ipv6", "val shown = maskIp(info.ipv4 ?: info.ipv6)"),
+        ("info.ipv6?.let { ltrIsolate(it) }", "info.ipv6?.let { ltrIsolate(maskIp(it)!!) }")],
+    "ui/home/ConnectionInfoPill.kt": [("text = info.ipv4 ?:", "text = maskIp(info.ipv4) ?:"),
+        ("info_ipv4), info.ipv4)", "info_ipv4), maskIp(info.ipv4))"),
+        ("info.ipv6 ?: stringResource", "maskIp(info.ipv6) ?: stringResource")],
+    "ui/map/GlassMap.kt": [('ltrIsolate(info.ipv4 ?: info.ipv6 ?: "—")', 'ltrIsolate(maskIp(info.ipv4 ?: info.ipv6) ?: "—")')],
+    "ui/map/BentoMap.kt": [('value = info.ipv4 ?: info.ipv6 ?: "—"', 'value = maskIp(info.ipv4 ?: info.ipv6) ?: "—"')],
+    "ui/map/IpDetailsPage.kt": [('ltrIsolate(ip ?: "—")', 'ltrIsolate(maskIp(ip) ?: "—")')],
+    "ui/noir/NoirToolsMap.kt": [("info.ipv4 ?: info.ipv6, numeric", "maskIp(info.ipv4 ?: info.ipv6), numeric"),
+        ('ltrIsolate(ip ?: "—")', 'ltrIsolate(maskIp(ip) ?: "—")')],
+}
+for name, pairs in MASKS.items():
+    for old, new in pairs:
+        edit(f"{K}/{name}", old, new)
+    add_imports(f"{K}/{name}", ["dev.cluvex.zedsecure.ui.format.maskIp"])
 print("V2NET branding applied")
