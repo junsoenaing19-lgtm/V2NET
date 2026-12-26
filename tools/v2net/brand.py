@@ -138,4 +138,46 @@ for name, pairs in MASKS.items():
     for old, new in pairs:
         edit(f"{K}/{name}", old, new)
     add_imports(f"{K}/{name}", ["dev.cluvex.zedsecure.ui.format.maskIp"])
+# Every other Z mark becomes the logo
+def use_logo(path):
+    add_imports(path, ["androidx.compose.foundation.Image", "androidx.compose.foundation.layout.size",
+        "androidx.compose.foundation.layout.fillMaxSize", "androidx.compose.ui.unit.dp", "androidx.compose.ui.unit.Dp",
+        "org.jetbrains.compose.resources.painterResource",
+        "dev.cluvex.zedsecure.shared.resources.Res", "dev.cluvex.zedsecure.shared.resources.v2net_logo"])
+
+def sub(path, pattern, repl):
+    p = ROOT / path
+    s, n = re.subn(pattern, repl, p.read_text(encoding="utf-8"))
+    if not n:
+        print(f"::warning::{path}: pattern not found")
+    p.write_text(s, encoding="utf-8")
+    use_logo(path)
+
+LOGO = "Image(painterResource(Res.drawable.v2net_logo), contentDescription = null, modifier = Modifier.{})"
+
+# Shared Z mark: Noir and Glass settings, About, connect buttons
+edit(Z, "fun GlassZMark(", "fun GlassZMarkOriginal(")
+with (ROOT / Z).open("a", encoding="utf-8") as f:
+    f.write("\n@Composable\nfun GlassZMark(color: Color, modifier: Modifier = Modifier) {\n    " + LOGO.replace("Modifier.{}", "modifier") + "\n}\n")
+
+# Noir home badge
+H = f"{K}/ui/noir/NoirHome.kt"
+edit(H, "private fun HomeMarkBadge(", "private fun HomeMarkBadgeOriginal(")
+with (ROOT / H).open("a", encoding="utf-8") as f:
+    f.write("\n@Composable\nprivate fun HomeMarkBadge(size: Dp) {\n    " + LOGO.format("size(size)") + "\n}\n")
+use_logo(H)
+
+# Pixel home button, settings header, onboarding
+sub(f"{K}/ui/home/HomeScreen.kt", r'else -> Text\(\s*text = "Z",(?s:.*?)softWrap = false,\s*\)', "else -> " + LOGO.format("fillMaxSize(0.8f)"))
+sub(f"{K}/ui/settings/SettingsHero.kt", r'Icon\(\s*painterResource\(Res\.drawable\.ic_zed_glyph\),[^)]*\)[^)]*\)', LOGO.format("size(84.dp)"))
+sub(f"{K}/ui/onboarding/Onboarding.kt", r'Icon\(painterResource\(Res\.drawable\.ic_zed_glyph\).*', LOGO.format("size(52.dp)"))
+for name in ("ui/settings/AboutSheet.kt", "ui/noir/NoirToolsPages.kt"):
+    sub(f"{K}/{name}", r"Res\.drawable\.ic_zed_mark\b", "Res.drawable.v2net_logo")
+
+# Dark tile behind the logo
+edit(f"{K}/ui/noir/NoirSettingsRoot.kt", "Modifier.size(52.dp).clip(NoirShapes.small()).background(c.accent)",
+    "Modifier.size(52.dp).clip(NoirShapes.small()).background(androidx.compose.ui.graphics.Color.Black)")
+for name in ("ui/settings/SettingsScreen.kt", "ui/settings/AboutSheet.kt"):
+    for old in ("0xFFDDFB86", "0xFFC7F24E", "0xFFB6E23B"):
+        sub(f"{K}/{name}", old, "0xFF0B140B")
 print("V2NET branding applied")
