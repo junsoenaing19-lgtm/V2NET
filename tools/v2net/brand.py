@@ -189,4 +189,16 @@ if n < 8:
 T.write_text(src, encoding="utf-8")
 # Hide the font picker
 edit(f"{K}/ui/settings/SettingsScreen.kt", "if (!noirDesign) FontPicker(", "if (false) FontPicker(")
+# Languages: keep only System and English
+for name in ("ui/settings/SettingsScreen.kt", "ui/onboarding/Onboarding.kt"):
+    p = ROOT / K / name
+    src, n = re.subn(r'[ \t]*AppLanguage\.(?:Persian|Chinese|Russian|Spanish) to "[^"]*",\n', "", p.read_text(encoding="utf-8"))
+    if n != 4:
+        print(f"::warning::{name}: {n} languages removed")
+    p.write_text(src, encoding="utf-8")
+# Without these files, other phone languages fall back to English
+for base in (ROOT / "app/src/main/res", ROOT / "shared/src/commonMain/composeResources"):
+    for lang in ("fa", "zh", "ru", "es"):
+        for d in base.glob(f"values-{lang}*"):
+            shutil.rmtree(d)
 print("V2NET branding applied")
